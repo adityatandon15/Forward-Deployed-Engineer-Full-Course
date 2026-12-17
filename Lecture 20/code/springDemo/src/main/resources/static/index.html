@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI Release Notes Agent</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 850px; margin: 45px auto; padding: 0 16px; background: #f6f7fa; color: #222; }
+        .panel { background: white; border: 1px solid #e4e6ec; border-radius: 12px; padding: 22px; margin: 16px 0; }
+        h1 { margin-bottom: 6px; }
+        p { color: #666; }
+        input, select, button { padding: 11px; border: 1px solid #ccc; border-radius: 7px; margin: 5px 6px 5px 0; font-size: 15px; }
+        button { background: #242b42; color: white; cursor: pointer; border: none; }
+        button:disabled { opacity: .5; cursor: wait; }
+        pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f7fa; padding: 14px; border-radius: 7px; font-size: 14px; }
+        #result { display: none; }
+    </style>
+</head>
+<body>
+    <h1>AI Release Notes Agent</h1>
+    <p>Watch the harness fetch tickets, validate the draft, and retry if needed.</p>
+
+    <div class="panel">
+        <label>Release version: <input id="version" value="1.2"></label>
+        <label>Scenario:
+            <select id="mode">
+                <option value="normal">Normal</option>
+                <option value="missing">Missing ticket in first draft</option>
+                <option value="timeout">Jira timeout</option>
+            </select>
+        </label>
+        <button id="run" onclick="runAgent()">Generate release notes</button>
+        <p id="message"></p>
+    </div>
+
+    <div class="panel" id="result">
+        <h3>Task state</h3>
+        <div id="state"></div>
+        <h3>Harness steps</h3>
+        <pre id="steps"></pre>
+        <h3>Final draft</h3>
+        <pre id="draft"></pre>
+        <h3>Saved message history</h3>
+        <pre id="history"></pre>
+    </div>
+
+    <script>
+        async function runAgent() {
+            const button = document.getElementById('run');
+            const message = document.getElementById('message');
+            button.disabled = true;
+            message.textContent = 'Running... Please wait for the AI and the harness.';
+            document.getElementById('result').style.display = 'none';
+
+            try {
+                const version = encodeURIComponent(document.getElementById('version').value);
+                const mode = encodeURIComponent(document.getElementById('mode').value);
+                const response = await fetch('/run?version=' + version + '&mode=' + mode, { method: 'POST' });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+
+                const task = await response.json();
+                document.getElementById('result').style.display = 'block';
+                document.getElementById('state').textContent =
+                    'Status: ' + task.status + ' | Draft attempts: ' + task.attempt +
+                    (task.error ? ' | Error: ' + task.error : '');
+                document.getElementById('steps').textContent = task.steps.join('\n');
+                document.getElementById('draft').textContent = task.draft || '(No draft)';
+                document.getElementById('history').textContent = task.history.join('\n\n');
+                message.textContent = 'Finished. Task ID: ' + task.id;
+            } catch (error) {
+                message.textContent = 'Request failed: ' + error.message;
+            }
+
+            button.disabled = false;
+        }
+    </script>
+</body>
+</html>
